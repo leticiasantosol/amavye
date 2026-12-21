@@ -1,6 +1,7 @@
 package com.amavye.routine.controller;
 
 import com.amavye.common.response.ApiResponse;
+import com.amavye.family.service.FamilyLinkService;
 import com.amavye.routine.dto.DailyRoutineResponse;
 import com.amavye.routine.service.RoutineService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,19 +18,43 @@ import java.util.UUID;
 public class RoutineController {
 
     private final RoutineService routineService;
+    private final FamilyLinkService familyLinkService;
 
-    public RoutineController(RoutineService routineService) {
+    public RoutineController(
+            RoutineService routineService,
+            FamilyLinkService familyLinkService
+    ) {
         this.routineService = routineService;
+        this.familyLinkService = familyLinkService;
+    }
+
+    private UUID resolveOwnerId(
+            UUID requestedOwnerId,
+            UUID currentUserId
+    ) {
+        if (requestedOwnerId == null || requestedOwnerId.equals(currentUserId)) {
+            return currentUserId;
+        }
+
+        familyLinkService.validateFamilyAccess(
+                requestedOwnerId,
+                currentUserId,
+                false
+        );
+
+        return requestedOwnerId;
     }
 
     @GetMapping("/today")
     public ResponseEntity<ApiResponse<DailyRoutineResponse>> getToday(
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId);
 
         DailyRoutineResponse response =
-                routineService.getRoutine(ownerId, LocalDate.now());
+                routineService.getRoutine(effectiveOwnerId, LocalDate.now());
 
         return ResponseEntity.ok(
                 new ApiResponse<>(
@@ -45,12 +70,14 @@ public class RoutineController {
             @RequestParam
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate date,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId);
 
         DailyRoutineResponse response =
-                routineService.getRoutine(ownerId, date);
+                routineService.getRoutine(effectiveOwnerId, date);
 
         return ResponseEntity.ok(
                 new ApiResponse<>(
@@ -61,4 +88,5 @@ public class RoutineController {
         );
     }
 }
+
 

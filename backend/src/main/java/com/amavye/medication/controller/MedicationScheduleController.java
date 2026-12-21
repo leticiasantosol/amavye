@@ -1,6 +1,7 @@
 package com.amavye.medication.controller;
 
 import com.amavye.common.response.ApiResponse;
+import com.amavye.family.service.FamilyLinkService;
 import com.amavye.medication.dto.MedicationScheduleRequest;
 import com.amavye.medication.dto.MedicationScheduleResponse;
 import com.amavye.medication.service.MedicationScheduleService;
@@ -18,23 +19,46 @@ import java.util.UUID;
 public class MedicationScheduleController {
 
     private final MedicationScheduleService scheduleService;
+    private final FamilyLinkService familyLinkService;
 
     public MedicationScheduleController(
-            MedicationScheduleService scheduleService
+            MedicationScheduleService scheduleService,
+            FamilyLinkService familyLinkService
     ) {
         this.scheduleService = scheduleService;
+        this.familyLinkService = familyLinkService;
+    }
+
+    private UUID resolveOwnerId(
+            UUID requestedOwnerId,
+            UUID currentUserId,
+            boolean requiresOrganizationSupport
+    ) {
+        if (requestedOwnerId == null || requestedOwnerId.equals(currentUserId)) {
+            return currentUserId;
+        }
+
+        familyLinkService.validateFamilyAccess(
+                requestedOwnerId,
+                currentUserId,
+                requiresOrganizationSupport
+        );
+
+        return requestedOwnerId;
     }
 
     @PostMapping("/api/v1/medications/{medicationId}/schedules")
     public ResponseEntity<ApiResponse<MedicationScheduleResponse>> create(
             @PathVariable UUID medicationId,
             @Valid @RequestBody MedicationScheduleRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, true);
 
         MedicationScheduleResponse response =
-                scheduleService.create(medicationId, ownerId, request);
+                scheduleService.create(medicationId, effectiveOwnerId, request);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ApiResponse<>(
@@ -47,12 +71,14 @@ public class MedicationScheduleController {
     @GetMapping("/api/v1/medications/{medicationId}/schedules")
     public ResponseEntity<ApiResponse<List<MedicationScheduleResponse>>> findAll(
             @PathVariable UUID medicationId,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, false);
 
         List<MedicationScheduleResponse> schedules =
-                scheduleService.findAll(medicationId, ownerId);
+                scheduleService.findAll(medicationId, effectiveOwnerId);
 
         return ResponseEntity.ok(new ApiResponse<>(
                 200,
@@ -65,12 +91,14 @@ public class MedicationScheduleController {
     public ResponseEntity<ApiResponse<MedicationScheduleResponse>> update(
             @PathVariable UUID id,
             @Valid @RequestBody MedicationScheduleRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, true);
 
         MedicationScheduleResponse response =
-                scheduleService.update(id, ownerId, request);
+                scheduleService.update(id, effectiveOwnerId, request);
 
         return ResponseEntity.ok(new ApiResponse<>(
                 200,
@@ -82,11 +110,13 @@ public class MedicationScheduleController {
     @DeleteMapping("/api/v1/schedules/{id}")
     public ResponseEntity<ApiResponse<Void>> deactivate(
             @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, true);
 
-        scheduleService.deactivate(id, ownerId);
+        scheduleService.deactivate(id, effectiveOwnerId);
 
         return ResponseEntity.ok(new ApiResponse<>(
                 200,
@@ -95,4 +125,5 @@ public class MedicationScheduleController {
         ));
     }
 }
+
 

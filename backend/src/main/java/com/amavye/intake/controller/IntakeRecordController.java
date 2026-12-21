@@ -1,6 +1,7 @@
 package com.amavye.intake.controller;
 
 import com.amavye.common.response.ApiResponse;
+import com.amavye.family.service.FamilyLinkService;
 import com.amavye.intake.dto.IntakeRecordAuditResponse;
 import com.amavye.intake.dto.IntakeRecordCorrectionRequest;
 import com.amavye.intake.dto.IntakeRecordRequest;
@@ -23,20 +24,45 @@ import java.util.UUID;
 public class IntakeRecordController {
 
     private final IntakeRecordService intakeRecordService;
+    private final FamilyLinkService familyLinkService;
 
-    public IntakeRecordController(IntakeRecordService intakeRecordService) {
+    public IntakeRecordController(
+            IntakeRecordService intakeRecordService,
+            FamilyLinkService familyLinkService
+    ) {
         this.intakeRecordService = intakeRecordService;
+        this.familyLinkService = familyLinkService;
+    }
+
+    private UUID resolveOwnerId(
+            UUID requestedOwnerId,
+            UUID currentUserId,
+            boolean requiresOrganizationSupport
+    ) {
+        if (requestedOwnerId == null || requestedOwnerId.equals(currentUserId)) {
+            return currentUserId;
+        }
+
+        familyLinkService.validateFamilyAccess(
+                requestedOwnerId,
+                currentUserId,
+                requiresOrganizationSupport
+        );
+
+        return requestedOwnerId;
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<IntakeRecordResponse>> create(
             @Valid @RequestBody IntakeRecordRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, true);
 
         IntakeRecordResponse response =
-                intakeRecordService.create(request, ownerId);
+                intakeRecordService.create(request, effectiveOwnerId);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new ApiResponse<>(
@@ -51,12 +77,14 @@ public class IntakeRecordController {
             @RequestParam
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate date,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, false);
 
         List<IntakeRecordResponse> response =
-                intakeRecordService.getHistory(ownerId, date);
+                intakeRecordService.getHistory(effectiveOwnerId, date);
 
         return ResponseEntity.ok(
                 new ApiResponse<>(
@@ -71,12 +99,14 @@ public class IntakeRecordController {
     public ResponseEntity<ApiResponse<IntakeRecordResponse>> correct(
             @PathVariable UUID id,
             @Valid @RequestBody IntakeRecordCorrectionRequest request,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, true);
 
         IntakeRecordResponse response =
-                intakeRecordService.correct(id, request, ownerId);
+                intakeRecordService.correct(id, request, effectiveOwnerId);
 
         return ResponseEntity.ok(
                 new ApiResponse<>(
@@ -90,12 +120,14 @@ public class IntakeRecordController {
     @GetMapping("/{id}/audit")
     public ResponseEntity<ApiResponse<List<IntakeRecordAuditResponse>>> getAuditHistory(
             @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID ownerId
     ) {
-        UUID ownerId = UUID.fromString(jwt.getSubject());
+        UUID currentUserId = UUID.fromString(jwt.getSubject());
+        UUID effectiveOwnerId = resolveOwnerId(ownerId, currentUserId, false);
 
         List<IntakeRecordAuditResponse> response =
-                intakeRecordService.getAuditHistory(id, ownerId);
+                intakeRecordService.getAuditHistory(id, effectiveOwnerId);
 
         return ResponseEntity.ok(
                 new ApiResponse<>(
@@ -106,4 +138,3 @@ public class IntakeRecordController {
         );
     }
 }
-

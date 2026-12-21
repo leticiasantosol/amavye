@@ -26,6 +26,11 @@ public interface FamilyLinkRepository extends JpaRepository<FamilyLink, UUID> {
             FamilyLinkStatus status
     );
 
+    List<FamilyLink> findAllByOwnerIdOrFamilyMemberIdOrderByCreatedAtDesc(
+            UUID ownerId,
+            UUID familyMemberId
+    );
+
     long countByOwnerIdAndStatus(
             UUID ownerId,
             FamilyLinkStatus status

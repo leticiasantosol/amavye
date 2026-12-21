@@ -384,5 +384,22 @@ public class FamilyLinkService {
             );
         }
     }
-}
 
+    @Transactional(readOnly = true)
+    public java.util.List<com.amavye.family.dto.FamilyLinkView> findMine(UUID userId) {
+        return linkRepository
+                .findAllByOwnerIdOrFamilyMemberIdOrderByCreatedAtDesc(userId, userId)
+                .stream()
+                .filter(link -> link.getStatus() == FamilyLinkStatus.PENDING
+                        || link.getStatus() == FamilyLinkStatus.ACTIVE)
+                .map(link -> new com.amavye.family.dto.FamilyLinkView(
+                        link.getId(),
+                        link.getOwner().getId(),
+                        link.getOwner().getName(),
+                        link.getFamilyMember().getName(),
+                        link.getPermission() == null ? null : link.getPermission().name(),
+                        link.getStatus().name(),
+                        link.getOwner().getId().equals(userId)))
+                .toList();
+    }
+}

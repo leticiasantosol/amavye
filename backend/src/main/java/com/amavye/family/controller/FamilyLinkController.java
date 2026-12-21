@@ -24,6 +24,13 @@ public class FamilyLinkController {
         this.linkService = linkService;
     }
 
+    @org.springframework.web.bind.annotation.GetMapping
+    public java.util.List<com.amavye.family.dto.FamilyLinkView> findMine(
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            org.springframework.security.oauth2.jwt.Jwt jwt) {
+        return linkService.findMine(java.util.UUID.fromString(jwt.getSubject()));
+    }
+
     @PostMapping("/request")
     public ResponseEntity<ApiResponse<FamilyLinkResponse>> requestLink(
             @Valid @RequestBody FamilyLinkRequest request,

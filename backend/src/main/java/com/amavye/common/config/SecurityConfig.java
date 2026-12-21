@@ -33,6 +33,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/csrf"
                         ).permitAll()
+                        .requestMatchers("/", "/index.html", "/assets/**", "/error").permitAll()
+                        .requestMatchers("/api/v1/auth/logout").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

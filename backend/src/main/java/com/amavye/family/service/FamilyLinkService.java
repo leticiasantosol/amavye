@@ -5,8 +5,10 @@ import com.amavye.family.dto.FamilyLinkRequest;
 import com.amavye.family.dto.FamilyLinkResponse;
 import com.amavye.family.entity.FamilyInvite;
 import com.amavye.family.entity.FamilyLink;
+import com.amavye.family.entity.FamilyLinkAudit;
 import com.amavye.family.entity.FamilyLinkStatus;
 import com.amavye.family.repository.FamilyInviteRepository;
+import com.amavye.family.repository.FamilyLinkAuditRepository;
 import com.amavye.family.repository.FamilyLinkRepository;
 import com.amavye.family.entity.FamilyPermission;
 import com.amavye.user.entity.User;
@@ -28,17 +30,20 @@ public class FamilyLinkService {
     private final FamilyLinkRepository linkRepository;
     private final UserRepository userRepository;
     private final FamilyInviteAttemptService attemptService;
+    private final FamilyLinkAuditRepository auditRepository;
 
     public FamilyLinkService(
             FamilyInviteRepository inviteRepository,
             FamilyLinkRepository linkRepository,
             UserRepository userRepository,
-            FamilyInviteAttemptService attemptService
+            FamilyInviteAttemptService attemptService,
+            FamilyLinkAuditRepository auditRepository
     ) {
         this.inviteRepository = inviteRepository;
         this.linkRepository = linkRepository;
         this.userRepository = userRepository;
         this.attemptService = attemptService;
+        this.auditRepository = auditRepository;
     }
 
     @Transactional
@@ -106,6 +111,16 @@ public class FamilyLinkService {
 
         linkRepository.save(link);
 
+        registerAudit(
+                link,
+                familyMemberId,
+                "REQUESTED",
+                null,
+                FamilyLinkStatus.PENDING,
+                null,
+                null
+        );
+
         invite.setUsedAt(LocalDateTime.now());
         invite.setActive(false);
         inviteRepository.save(invite);
@@ -144,6 +159,9 @@ public class FamilyLinkService {
             );
         }
 
+        FamilyLinkStatus previousStatus = link.getStatus();
+        FamilyPermission previousPermission = link.getPermission();
+
         if (permission == null) {
             throw new IllegalArgumentException(
                     "É necessário selecionar um nível de permissão."
@@ -165,6 +183,16 @@ public class FamilyLinkService {
         link.setStatus(FamilyLinkStatus.ACTIVE);
 
         linkRepository.save(link);
+
+        registerAudit(
+                link,
+                ownerId,
+                "APPROVED",
+                previousStatus,
+                FamilyLinkStatus.ACTIVE,
+                previousPermission,
+                permission
+        );
 
         return new FamilyLinkResponse(
                 link.getId(),
@@ -196,9 +224,22 @@ public class FamilyLinkService {
             );
         }
 
+        FamilyLinkStatus previousStatus = link.getStatus();
+        FamilyPermission previousPermission = link.getPermission();
+
         link.setStatus(FamilyLinkStatus.REJECTED);
 
         linkRepository.save(link);
+
+        registerAudit(
+                link,
+                ownerId,
+                "REJECTED",
+                previousStatus,
+                FamilyLinkStatus.REJECTED,
+                previousPermission,
+                link.getPermission()
+        );
 
         return new FamilyLinkResponse(
                 link.getId(),
@@ -230,10 +271,23 @@ public class FamilyLinkService {
             );
         }
 
+        FamilyLinkStatus previousStatus = link.getStatus();
+        FamilyPermission previousPermission = link.getPermission();
+
         link.setStatus(FamilyLinkStatus.REVOKED);
         link.setRevokedAt(LocalDateTime.now());
 
         linkRepository.save(link);
+
+        registerAudit(
+                link,
+                ownerId,
+                "REVOKED",
+                previousStatus,
+                FamilyLinkStatus.REVOKED,
+                previousPermission,
+                link.getPermission()
+        );
 
         return new FamilyLinkResponse(
                 link.getId(),
@@ -272,6 +326,45 @@ public class FamilyLinkService {
         }
 
         return link.getPermission();
+    }
+
+    private void registerAudit(
+            FamilyLink link,
+            UUID actorId,
+            String action,
+            FamilyLinkStatus previousStatus,
+            FamilyLinkStatus newStatus,
+            FamilyPermission previousPermission,
+            FamilyPermission newPermission
+    ) {
+        User actor = userRepository.findById(actorId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Usuário não encontrado.")
+                );
+
+        FamilyLinkAudit audit = new FamilyLinkAudit();
+
+        audit.setFamilyLink(link);
+        audit.setActor(actor);
+        audit.setAction(action);
+
+        audit.setPreviousStatus(
+                previousStatus != null ? previousStatus.name() : null
+        );
+
+        audit.setNewStatus(
+                newStatus != null ? newStatus.name() : null
+        );
+
+        audit.setPreviousPermission(
+                previousPermission != null ? previousPermission.name() : null
+        );
+
+        audit.setNewPermission(
+                newPermission != null ? newPermission.name() : null
+        );
+
+        auditRepository.save(audit);
     }
 
     private String hashCode(String code) {

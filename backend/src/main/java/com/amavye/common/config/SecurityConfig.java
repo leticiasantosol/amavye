@@ -9,8 +9,9 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
-            throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            CookieBearerTokenResolver cookieBearerTokenResolver) throws Exception {
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -20,6 +21,10 @@ public class SecurityConfig {
                                 "/api/v1/auth/login"
                         ).permitAll()
                         .anyRequest().authenticated()
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .bearerTokenResolver(cookieBearerTokenResolver)
+                        .jwt(jwt -> {})
                 );
 
         return http.build();

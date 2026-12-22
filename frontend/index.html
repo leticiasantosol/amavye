@@ -1,18 +1,28 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Amavye - Cuidado que acompanha você.">
-    <title>Amavye | Cuidado que acompanha você</title>
-
-    <link rel="stylesheet" href="assets/css/style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amavye: cuidado que acompanha você</title>
+<link rel="icon" href="assets/images/logo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Nunito:wght@700;800&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body>
-
-    <h1>Amavye</h1>
-    <p>Cuidado que acompanha você.</p>
-
-    <script src="assets/js/app.js"></script>
+<body class="deslogado">
+<div class="app-shell">
+<aside class="sidebar"><a class="brand" href="#inicio"><span class="brand-mark">♡</span><span>amavye</span></a><p class="side-caption">SEU ESPAÇO DE CUIDADO</p><nav id="menu" class="nav-list" aria-label="Principal"></nav></aside>
+<div class="main-area">
+<header class="topbar"><span class="top-date" id="data"></span><span class="mobile-brand">♡ amavye</span><a class="sair" href="#sair">Sair da conta</a></header>
+<main id="conteudo" class="content" tabindex="-1" aria-live="polite"><p>Carregando…</p></main>
+</div></div>
+<dialog id="confirmar"><form method="dialog"><p></p><button value="nao" class="sec">Voltar</button> <button value="sim">Sim, confirmar</button></form></dialog>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/modules/rotina.js"></script>
+<script src="assets/js/modules/medicamentos.js"></script>
+<script src="assets/js/modules/familia.js"></script>
+<script src="assets/js/modules/bula.js"></script>
+<script src="assets/js/app.js"></script>
 </body>
 </html>

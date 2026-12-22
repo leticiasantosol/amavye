@@ -52,7 +52,7 @@ public class AuthController {
         ResponseCookie cookie = ResponseCookie.from("AMAVYE_AUTH", "")
                 .httpOnly(true)
                 .secure(cookieSecure)
-                .sameSite("Lax")
+                .sameSite(cookieSecure ? "None" : "Lax")
                 .path("/")
                 .maxAge(0)
                 .build();
@@ -70,7 +70,7 @@ public class AuthController {
         ResponseCookie cookie = ResponseCookie.from("AMAVYE_AUTH", token)
                 .httpOnly(true)
                 .secure(cookieSecure)
-                .sameSite("Lax")
+                .sameSite(cookieSecure ? "None" : "Lax")
                 .path("/")
                 .maxAge(Duration.ofHours(1))
                 .build();

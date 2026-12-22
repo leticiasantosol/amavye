@@ -1,2 +1,1 @@
-// URL do backend, sem barra no final. Vazio = mesmo endereço do site.
-window.AMAVYE_API_URL = "";
+window.AMAVYE_API_URL = "https://amavye-api.onrender.com";
